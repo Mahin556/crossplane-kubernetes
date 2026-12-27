@@ -1,0 +1,237 @@
+# ==============================================================================
+# Crossplane v2 Deletion Ordering (ClusterUsage)
+# ==============================================================================
+# Crossplane Refs/Selectors order creation, not deletion. These ClusterUsage
+# objects prevent race conditions during `kubectl delete -f aws/003-vpc-endpoint/`
+# (such as EC2 ENI DependencyViolations on SecurityGroup/Subnet, string-referenced
+# InstanceProfile removal while EC2 terminates, S3 prefix-list route detachment,
+# and S3 sub-resource deletion against a deleting Bucket).
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: ec2-uses-instance-profile
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: EC2 Instance references IAM InstanceProfile by name string and must terminate before InstanceProfile deletion.
+  of:
+    apiVersion: iam.aws.upbound.io/v1beta1
+    kind: InstanceProfile
+    resourceRef:
+      name: private-s3-client-profile
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Instance
+    resourceRef:
+      name: private-s3-client-ec2
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: ec2-uses-client-sg
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: EC2 Instance ENI must finish detaching before its SecurityGroup can be deleted.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: SecurityGroup
+    resourceRef:
+      name: private-s3-client-sg
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Instance
+    resourceRef:
+      name: private-s3-client-ec2
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: ec2-uses-subnet-1a
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: EC2 Instance in us-east-1a must terminate before its Subnet can be deleted.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Subnet
+    resourceRef:
+      name: private-s3-subnet-1a
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Instance
+    resourceRef:
+      name: private-s3-client-ec2
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: vpce-rt-assoc-uses-gateway-vpce
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: S3 prefix-list route association should be removed before deleting the S3 Gateway VPCEndpoint.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: VPCEndpoint
+    resourceRef:
+      name: private-s3-gateway-vpce
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: VPCEndpointRouteTableAssociation
+    resourceRef:
+      name: private-s3-vpce-rt-assoc
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: vpce-rt-assoc-uses-isolated-rt
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: S3 prefix-list route association should be removed before deleting the isolated RouteTable.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: RouteTable
+    resourceRef:
+      name: private-s3-isolated-rt
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: VPCEndpointRouteTableAssociation
+    resourceRef:
+      name: private-s3-vpce-rt-assoc
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: bucket-policy-uses-bucket
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: BucketPolicy should be removed before deleting the parent S3 Bucket.
+  of:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: Bucket
+    resourceRef:
+      name: vpce-s3-private-artifacts-dev
+  by:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: BucketPolicy
+    resourceRef:
+      name: vpce-s3-tls-bucket-policy
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: bucket-pab-uses-bucket
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: BucketPublicAccessBlock should be removed before deleting the parent S3 Bucket.
+  of:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: Bucket
+    resourceRef:
+      name: vpce-s3-private-artifacts-dev
+  by:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: BucketPublicAccessBlock
+    resourceRef:
+      name: vpce-s3-public-access-block
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: bucket-sse-uses-bucket
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: BucketServerSideEncryptionConfiguration should be removed before deleting the parent S3 Bucket.
+  of:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: Bucket
+    resourceRef:
+      name: vpce-s3-private-artifacts-dev
+  by:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: BucketServerSideEncryptionConfiguration
+    resourceRef:
+      name: vpce-s3-sse-config
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: bucket-versioning-uses-bucket
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: BucketVersioning should be removed before deleting the parent S3 Bucket.
+  of:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: Bucket
+    resourceRef:
+      name: vpce-s3-private-artifacts-dev
+  by:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: BucketVersioning
+    resourceRef:
+      name: vpce-s3-versioning
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: bucket-ownership-uses-bucket
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: BucketOwnershipControls should be removed before deleting the parent S3 Bucket.
+  of:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: Bucket
+    resourceRef:
+      name: vpce-s3-private-artifacts-dev
+  by:
+    apiVersion: s3.aws.upbound.io/v1beta1
+    kind: BucketOwnershipControls
+    resourceRef:
+      name: vpce-s3-ownership-controls

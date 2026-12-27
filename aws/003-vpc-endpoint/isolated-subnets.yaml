@@ -1,0 +1,69 @@
+# ==============================================================================
+# Multi-AZ Isolated Subnets (us-east-1a & us-east-1b)
+# ==============================================================================
+# Private, air-gapped subnets with public IP auto-assignment disabled.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: private-s3-subnet-1a
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    subnet-type: isolated
+    availability-zone: us-east-1a
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    availabilityZone: us-east-1a
+    cidrBlock: 10.10.1.0/24
+    mapPublicIpOnLaunch: false
+    vpcIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        purpose: private-s3-connectivity
+    tags:
+      Name: private-s3-subnet-1a
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Type: isolated
+      AvailabilityZone: us-east-1a
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: private-s3-subnet-1b
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    subnet-type: isolated
+    availability-zone: us-east-1b
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    availabilityZone: us-east-1b
+    cidrBlock: 10.10.2.0/24
+    mapPublicIpOnLaunch: false
+    vpcIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        purpose: private-s3-connectivity
+    tags:
+      Name: private-s3-subnet-1b
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Type: isolated
+      AvailabilityZone: us-east-1b
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

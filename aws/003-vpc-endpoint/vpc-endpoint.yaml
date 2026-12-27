@@ -1,0 +1,87 @@
+# ==============================================================================
+# Amazon S3 Gateway VPC Endpoint & Route Table Prefix-List Association
+# ==============================================================================
+# Provisions a free AWS backbone Gateway Endpoint for Amazon S3 in us-east-1
+# with a least-privilege endpoint policy restricting access strictly to the
+# designated private artifacts bucket (preventing data exfiltration to external
+# S3 buckets from inside the isolated VPC).
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPCEndpoint
+metadata:
+  name: private-s3-gateway-vpce
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    endpoint-service: s3
+    endpoint-type: gateway
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    serviceName: com.amazonaws.us-east-1.s3
+    vpcEndpointType: Gateway
+    vpcIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        purpose: private-s3-connectivity
+    policy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "AllowDesignatedPrivateArtifactsBucketOnly",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": [
+              "s3:ListBucket",
+              "s3:GetBucketLocation",
+              "s3:GetObject",
+              "s3:PutObject",
+              "s3:DeleteObject"
+            ],
+            "Resource": [
+              "arn:aws:s3:::vpce-s3-private-artifacts-dev",
+              "arn:aws:s3:::vpce-s3-private-artifacts-dev/*"
+            ]
+          }
+        ]
+      }
+    tags:
+      Name: private-s3-gateway-vpce
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Service: s3
+      EndpointType: gateway
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+# Injects the regional Amazon S3 prefix list (pl-63a5400a in us-east-1) into
+# private-s3-isolated-rt targeting private-s3-gateway-vpce.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPCEndpointRouteTableAssociation
+metadata:
+  name: private-s3-vpce-rt-assoc
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    endpoint-service: s3
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcEndpointIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        endpoint-service: s3
+        endpoint-type: gateway
+    routeTableIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        route-table: isolated
+  providerConfigRef:
+    name: default

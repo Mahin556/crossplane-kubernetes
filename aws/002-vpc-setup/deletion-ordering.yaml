@@ -1,0 +1,122 @@
+# ==============================================================================
+# Crossplane v2 Deletion Ordering (ClusterUsage)
+# ==============================================================================
+# AWS EC2 requires an InternetGateway to remain attached to the VPC until all
+# public NATGateways in that VPC have been completely deleted. Because NATGateway
+# only references Subnet and EIP (not InternetGateway directly), these ClusterUsage
+# objects prevent DependencyViolation errors during `kubectl delete -f` teardown
+# and immediately replay InternetGateway deletion once NATGateways are gone.
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: nat-gw-1a-uses-platform-igw
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: Public NAT Gateway in us-east-1a requires the VPC Internet Gateway to remain attached until NAT Gateway deletion completes.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: InternetGateway
+    resourceRef:
+      name: platform-igw
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: NATGateway
+    resourceRef:
+      name: platform-nat-gw-1a
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: nat-gw-1b-uses-platform-igw
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: Public NAT Gateway in us-east-1b requires the VPC Internet Gateway to remain attached until NAT Gateway deletion completes.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: InternetGateway
+    resourceRef:
+      name: platform-igw
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: NATGateway
+    resourceRef:
+      name: platform-nat-gw-1b
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: public-route-uses-platform-igw
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: Public default route should be removed before detaching the Internet Gateway.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: InternetGateway
+    resourceRef:
+      name: platform-igw
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Route
+    resourceRef:
+      name: platform-public-default
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: private-route-1a-uses-nat-gw-1a
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: Private route in us-east-1a should be removed before deleting its NAT Gateway.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: NATGateway
+    resourceRef:
+      name: platform-nat-gw-1a
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Route
+    resourceRef:
+      name: platform-private-default-1a
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: ClusterUsage
+metadata:
+  name: private-route-1b-uses-nat-gw-1b
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    managed-by: crossplane
+spec:
+  replayDeletion: true
+  reason: Private route in us-east-1b should be removed before deleting its NAT Gateway.
+  of:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: NATGateway
+    resourceRef:
+      name: platform-nat-gw-1b
+  by:
+    apiVersion: ec2.aws.upbound.io/v1beta1
+    kind: Route
+    resourceRef:
+      name: platform-private-default-1b

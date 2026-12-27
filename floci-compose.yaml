@@ -1,0 +1,30 @@
+name: floci-aws
+
+services:
+  floci:
+    image: floci/floci:2.7.0
+    ports:
+      - "4566:4566"
+    volumes:
+      - floci-data:/app/data
+      # Optional: required if running Lambda, RDS, or ElastiCache
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      FLOCI_HOSTNAME: floci
+      FLOCI_STORAGE_MODE: persistent
+      FLOCI_STORAGE_PERSISTENT_PATH: /app/data
+
+  floci-ui:
+    image: floci/floci-ui:0.12.0
+    ports:
+      - "4500:4500"
+    environment:
+      FLOCI_ENDPOINT: http://floci:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    depends_on:
+      - floci
+
+volumes:
+  floci-data:

@@ -1,0 +1,330 @@
+# ==============================================================================
+# Web Tier Rules (platform-web-sg)
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: web-http-ingress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: web
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: ingress
+    description: Allow inbound HTTP from the internet
+    protocol: tcp
+    fromPort: 80
+    toPort: 80
+    cidrBlocks:
+      - 0.0.0.0/0
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: web
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: web-https-ingress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: web
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: ingress
+    description: Allow inbound HTTPS from the internet
+    protocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrBlocks:
+      - 0.0.0.0/0
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: web
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: web-to-app-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: web
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound traffic from web tier to application tier on port 8080
+    protocol: tcp
+    fromPort: 8080
+    toPort: 8080
+    # Note: In Upbound AWS SecurityGroupRule, sourceSecurityGroupIdSelector specifies
+    # the peer (destination) Security Group when type is egress.
+    sourceSecurityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: web
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: web-https-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: web
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound HTTPS for external webhooks and certificate validation
+    protocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrBlocks:
+      - 0.0.0.0/0
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: web
+  providerConfigRef:
+    name: default
+---
+# ==============================================================================
+# Application Tier Rules (platform-app-sg)
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: app-from-web-ingress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: application
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: ingress
+    description: Allow inbound HTTP 8080 strictly from the web tier Security Group
+    protocol: tcp
+    fromPort: 8080
+    toPort: 8080
+    sourceSecurityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: web
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: app-to-db-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: application
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound PostgreSQL traffic from application tier to database tier
+    protocol: tcp
+    fromPort: 5432
+    toPort: 5432
+    sourceSecurityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: database
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: app-https-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: application
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound HTTPS via NAT Gateway and S3 Gateway Endpoint
+    protocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrBlocks:
+      - 0.0.0.0/0
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: app-dns-udp-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: application
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound DNS (UDP 53) within VPC CIDR
+    protocol: udp
+    fromPort: 53
+    toPort: 53
+    cidrBlocks:
+      - 10.0.0.0/16
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: app-dns-tcp-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: application
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound DNS (TCP 53) within VPC CIDR
+    protocol: tcp
+    fromPort: 53
+    toPort: 53
+    cidrBlocks:
+      - 10.0.0.0/16
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+  providerConfigRef:
+    name: default
+---
+# ==============================================================================
+# Database Tier Rules (platform-db-sg)
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: db-from-app-ingress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: database
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: ingress
+    description: Allow inbound PostgreSQL 5432 strictly from the application tier Security Group
+    protocol: tcp
+    fromPort: 5432
+    toPort: 5432
+    sourceSecurityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: application
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: database
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: db-https-s3-egress
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: database
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound HTTPS for private S3 backups (routed solely via S3 Gateway Endpoint; no internet route exists)
+    protocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrBlocks:
+      - 0.0.0.0/0
+    securityGroupIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        tier: database
+  providerConfigRef:
+    name: default

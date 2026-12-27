@@ -1,0 +1,227 @@
+# ==============================================================================
+# Isolated Tier Stateless Network ACL (private-s3-isolated-nacl)
+# ==============================================================================
+# Note on S3 Gateway Endpoints & Stateless NACLs:
+# Unlike PrivateLink Interface Endpoints (which allocate private 10.10.x.x ENIs),
+# an S3 Gateway Endpoint routes traffic to Amazon S3's regional public IPv4
+# prefix list over the AWS private backbone. Therefore, stateless NACLs must
+# permit outbound TCP 443 and inbound ephemeral return ports (TCP 1024-65535).
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACL
+metadata:
+  name: private-s3-isolated-nacl
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        purpose: private-s3-connectivity
+    subnetIdRefs:
+      - name: private-s3-subnet-1a
+      - name: private-s3-subnet-1b
+    tags:
+      Name: private-s3-isolated-nacl
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Tier: isolated
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-deny-ssh-in
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 90
+    egress: false
+    protocol: tcp
+    ruleAction: deny
+    cidrBlock: 0.0.0.0/0
+    fromPort: 22
+    toPort: 22
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-deny-rdp-in
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 95
+    egress: false
+    protocol: tcp
+    ruleAction: deny
+    cidrBlock: 0.0.0.0/0
+    fromPort: 3389
+    toPort: 3389
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-allow-s3-ephemeral-in
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 100
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-allow-vpc-udp-ephemeral-in
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 110
+    egress: false
+    protocol: udp
+    ruleAction: allow
+    cidrBlock: 10.10.0.0/16
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-allow-s3-https-out
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 100
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 443
+    toPort: 443
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-allow-dns-udp-out
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 110
+    egress: true
+    protocol: udp
+    ruleAction: allow
+    cidrBlock: 10.10.0.0/16
+    fromPort: 53
+    toPort: 53
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: vpce-nacl-allow-dns-tcp-out
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        nacl-tier: isolated
+    ruleNumber: 120
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 10.10.0.0/16
+    fromPort: 53
+    toPort: 53
+  providerConfigRef:
+    name: default

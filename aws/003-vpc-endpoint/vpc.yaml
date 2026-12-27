@@ -1,0 +1,29 @@
+# ==============================================================================
+# Air-Gapped VPC for Private S3 Gateway Endpoint Connectivity
+# ==============================================================================
+# Provisions an isolated 10.10.0.0/16 VPC with DNS resolution and hostnames
+# enabled. Intentionally omits both an Internet Gateway and NAT Gateways so no
+# workload can traverse the public internet.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPC
+metadata:
+  name: private-s3-vpc
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    cidrBlock: 10.10.0.0/16 # 65,536 IPv4 addresses (non-overlapping with 001 & 002)
+    enableDnsHostnames: true
+    enableDnsSupport: true
+    tags:
+      Name: private-s3-vpc
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

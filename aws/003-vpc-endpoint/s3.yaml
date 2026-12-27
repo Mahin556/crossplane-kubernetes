@@ -1,0 +1,171 @@
+# ==============================================================================
+# Hardened Private S3 Bucket & Transport Policy
+# ==============================================================================
+# Note on Real AWS Globally Unique Naming:
+# On Floci local emulator, `vpce-s3-private-artifacts-dev` works out of the box.
+# On Real AWS, if the bucket name is already taken globally, set a unique S3
+# bucket name via `metadata.annotations["crossplane.io/external-name"]` (and
+# update the matching bucket ARN in `vpc-endpoint.yaml`, `iam.yaml`, and below).
+apiVersion: s3.aws.upbound.io/v1beta1
+kind: Bucket
+metadata:
+  name: vpce-s3-private-artifacts-dev
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    bucket-role: private-artifacts
+    managed-by: crossplane
+  # annotations:
+  #   crossplane.io/external-name: vpce-s3-private-artifacts-<your-account-id>
+spec:
+  forProvider:
+    region: us-east-1
+    forceDestroy: true
+    tags:
+      Name: vpce-s3-private-artifacts-dev
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+# Disable legacy S3 ACLs and enforce bucket-owner ownership on all objects
+apiVersion: s3.aws.upbound.io/v1beta1
+kind: BucketOwnershipControls
+metadata:
+  name: vpce-s3-ownership-controls
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    bucketSelector:
+      matchLabels:
+        network: private-s3-vpc
+        bucket-role: private-artifacts
+    rule:
+      - objectOwnership: BucketOwnerEnforced
+  providerConfigRef:
+    name: default
+---
+# Block all forms of public bucket ACLs and public bucket policies
+apiVersion: s3.aws.upbound.io/v1beta1
+kind: BucketPublicAccessBlock
+metadata:
+  name: vpce-s3-public-access-block
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    bucketSelector:
+      matchLabels:
+        network: private-s3-vpc
+        bucket-role: private-artifacts
+    blockPublicAcls: true
+    blockPublicPolicy: true
+    ignorePublicAcls: true
+    restrictPublicBuckets: true
+  providerConfigRef:
+    name: default
+---
+# Enable object versioning to protect against accidental overwrites/deletions
+apiVersion: s3.aws.upbound.io/v1beta1
+kind: BucketVersioning
+metadata:
+  name: vpce-s3-versioning
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    bucketSelector:
+      matchLabels:
+        network: private-s3-vpc
+        bucket-role: private-artifacts
+    versioningConfiguration:
+      - status: Enabled
+  providerConfigRef:
+    name: default
+---
+# Enforce default SSE-S3 (AES-256) encryption at rest
+apiVersion: s3.aws.upbound.io/v1beta1
+kind: BucketServerSideEncryptionConfiguration
+metadata:
+  name: vpce-s3-sse-config
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    bucketSelector:
+      matchLabels:
+        network: private-s3-vpc
+        bucket-role: private-artifacts
+    rule:
+      - applyServerSideEncryptionByDefault:
+          - sseAlgorithm: AES256
+        bucketKeyEnabled: true
+  providerConfigRef:
+    name: default
+---
+# Enforce TLS (HTTPS) for all S3 requests.
+# Tip (Real AWS): Once `kubectl get vpcendpoint private-s3-gateway-vpce` reports
+# `status.atProvider.id` (e.g., vpce-0abc123456def7890), you can add a second
+# Deny statement on `s3:GetObject` / `s3:PutObject` with condition
+# `StringNotEquals: {"aws:SourceVpce": "vpce-0abc123456def7890"}` to restrict
+# object data-plane operations exclusively to the S3 Gateway Endpoint without
+# locking out Crossplane's control-plane bucket management.
+apiVersion: s3.aws.upbound.io/v1beta1
+kind: BucketPolicy
+metadata:
+  name: vpce-s3-tls-bucket-policy
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    bucketSelector:
+      matchLabels:
+        network: private-s3-vpc
+        bucket-role: private-artifacts
+    policy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "DenyInsecureTransport",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": [
+              "arn:aws:s3:::vpce-s3-private-artifacts-dev",
+              "arn:aws:s3:::vpce-s3-private-artifacts-dev/*"
+            ],
+            "Condition": {
+              "Bool": {
+                "aws:SecureTransport": "false"
+              }
+            }
+          }
+        ]
+      }
+  providerConfigRef:
+    name: default

@@ -1,0 +1,35 @@
+# apiVersion: ec2.aws.upbound.io/v1beta1
+# kind: VPCEndpoint
+# metadata:
+#   name: platform-s3-vpce
+#   labels:
+#     network: platform-vpc
+#     environment: development
+#     purpose: platform-engineering
+#     endpoint-service: s3
+#     managed-by: crossplane
+# spec:
+#   forProvider:
+#     region: us-east-1
+#     serviceName: com.amazonaws.us-east-1.s3
+#     vpcEndpointType: Gateway
+#     vpcIdSelector:
+#       matchLabels:
+#         network: platform-vpc
+#         environment: development
+#         purpose: platform-engineering
+#     # Attach to private and isolated route tables so S3 traffic stays on the
+#     # AWS backbone without traversing NAT Gateways or exposing isolated subnets.
+#     routeTableIdRefs:
+#       - name: platform-private-rt-1a
+#       - name: platform-private-rt-1b
+#       - name: platform-isolated-rt
+#     tags:
+#       Name: platform-s3-vpce
+#       Network: platform-vpc
+#       Environment: development
+#       Purpose: platform-engineering
+#       Service: s3
+#       ManagedBy: crossplane
+#   providerConfigRef:
+#     name: default

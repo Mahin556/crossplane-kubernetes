@@ -1,0 +1,91 @@
+# ==============================================================================
+# Least-Privilege Egress Rules (private-s3-client-sg)
+# ==============================================================================
+# Zero inbound (ingress) rules are defined. Outbound traffic is restricted to:
+#   - TCP 443: Reaches Amazon S3 regional prefixes via the S3 Gateway Endpoint
+#              (all non-S3 public IPs have no route in private-s3-isolated-rt).
+#   - UDP/TCP 53: Reaches VPC DNS Resolver (10.10.0.2) within 10.10.0.0/16 so
+#                 s3.us-east-1.amazonaws.com resolves cleanly.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: s3-client-https-egress
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    tier: s3-client
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound HTTPS routed exclusively over the S3 Gateway VPC Endpoint
+    protocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrBlocks:
+      - 0.0.0.0/0
+    securityGroupIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        tier: s3-client
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: s3-client-dns-udp-egress
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    tier: s3-client
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound DNS (UDP 53) to the VPC Route 53 Resolver
+    protocol: udp
+    fromPort: 53
+    toPort: 53
+    cidrBlocks:
+      - 10.10.0.0/16
+    securityGroupIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        tier: s3-client
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupRule
+metadata:
+  name: s3-client-dns-tcp-egress
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    tier: s3-client
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    type: egress
+    description: Allow outbound DNS (TCP 53) to the VPC Route 53 Resolver
+    protocol: tcp
+    fromPort: 53
+    toPort: 53
+    cidrBlocks:
+      - 10.10.0.0/16
+    securityGroupIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        tier: s3-client
+  providerConfigRef:
+    name: default

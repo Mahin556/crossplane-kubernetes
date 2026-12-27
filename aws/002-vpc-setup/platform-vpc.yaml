@@ -1,0 +1,23 @@
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPC
+metadata:
+  name: platform-vpc
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    cidrBlock: 10.0.0.0/16 # 65,536 IPv4 addresses
+    enableDnsHostnames: true
+    enableDnsSupport: true
+    tags:
+      Name: platform-vpc
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

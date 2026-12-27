@@ -1,0 +1,19 @@
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPC
+metadata:
+  name: crossplane-test-vpc
+  labels:
+    purpose: testing
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    cidrBlock: "192.168.0.0/16"
+    enableDnsHostnames: true
+    enableDnsSupport: true
+    tags:
+      Name: "Crossplane Test VPC"
+      Environment: "test"
+      ManagedBy: "crossplane"
+  providerConfigRef:
+    name: default

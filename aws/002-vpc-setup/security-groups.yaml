@@ -1,0 +1,89 @@
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: platform-web-sg
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: web
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    name: platform-web-sg
+    description: Security group for public-facing web and ingress load balancer tier
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    tags:
+      Name: platform-web-sg
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      Tier: web
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: platform-app-sg
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: application
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    name: platform-app-sg
+    description: Security group for private application workload tier
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    tags:
+      Name: platform-app-sg
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      Tier: application
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: platform-db-sg
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    tier: database
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    name: platform-db-sg
+    description: Security group for isolated database tier
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    tags:
+      Name: platform-db-sg
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      Tier: database
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

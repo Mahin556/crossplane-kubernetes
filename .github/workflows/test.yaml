@@ -1,0 +1,41 @@
+name: Testing AWS Configuration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  s3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AWS_PAGER: ""
+    steps:
+      - name: Install AWS CLI if missing
+        run: |
+          command -v aws && exit 0
+          curl -sSfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/aws.zip
+          unzip -q /tmp/aws.zip -d /tmp
+          sudo /tmp/aws/install
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ${{ env.AWS_DEFAULT_REGION || 'us-east-1' }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Verify identity
+        run: aws sts get-caller-identity
+
+      - name: S3 round trip
+        run: |
+          bucket="ci-smoke-$GITHUB_RUN_ID-$RANDOM"
+          aws s3 mb "s3://$bucket"
+          trap 'aws s3 rb "s3://$bucket" --force' EXIT
+          echo ok > /tmp/in.txt
+          aws s3 cp /tmp/in.txt "s3://$bucket/test.txt"
+          aws s3 cp "s3://$bucket/test.txt" /tmp/out.txt
+          diff /tmp/in.txt /tmp/out.txt

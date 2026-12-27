@@ -1,0 +1,124 @@
+# ==============================================================================
+# Least-Privilege IAM Role & Instance Profile for Private EC2 S3 Client
+# ==============================================================================
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: Role
+metadata:
+  name: private-s3-client-role
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    iam-role: ec2-s3-client
+    managed-by: crossplane
+spec:
+  forProvider:
+    description: Least-privilege EC2 role for private S3 access via Gateway VPC Endpoint
+    assumeRolePolicy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "AllowEC2AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "ec2.amazonaws.com"
+            },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+    tags:
+      Name: private-s3-client-role
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicy
+metadata:
+  name: private-s3-client-bucket-policy
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    roleSelector:
+      matchLabels:
+        network: private-s3-vpc
+        iam-role: ec2-s3-client
+    policy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "AllowPrivateBucketListing",
+            "Effect": "Allow",
+            "Action": [
+              "s3:ListBucket",
+              "s3:GetBucketLocation"
+            ],
+            "Resource": "arn:aws:s3:::vpce-s3-private-artifacts-dev"
+          },
+          {
+            "Sid": "AllowPrivateBucketObjectReadWrite",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:PutObject",
+              "s3:DeleteObject"
+            ],
+            "Resource": "arn:aws:s3:::vpce-s3-private-artifacts-dev/*"
+          }
+        ]
+      }
+  providerConfigRef:
+    name: default
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: private-s3-client-ssm-core
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    roleSelector:
+      matchLabels:
+        network: private-s3-vpc
+        iam-role: ec2-s3-client
+    policyArn: arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+  providerConfigRef:
+    name: default
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: InstanceProfile
+metadata:
+  name: private-s3-client-profile
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    managed-by: crossplane
+spec:
+  forProvider:
+    roleSelector:
+      matchLabels:
+        network: private-s3-vpc
+        iam-role: ec2-s3-client
+    tags:
+      Name: private-s3-client-profile
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

@@ -1,0 +1,86 @@
+# ==============================================================================
+# Isolated Tier Routing (Local VPC + S3 Gateway Endpoint Only; Zero Internet)
+# ==============================================================================
+# Explicitly associates both isolated subnets with a dedicated RouteTable that
+# has NO 0.0.0.0/0 route. Outbound routing is strictly limited to:
+#   1. 10.10.0.0/16 -> local (intra-VPC traffic & VPC DNS resolver at 10.10.0.2)
+#   2. pl-63a5400a  -> vpce-xxxx (injected by VPCEndpointRouteTableAssociation)
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTable
+metadata:
+  name: private-s3-isolated-rt
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    route-table: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        purpose: private-s3-connectivity
+    tags:
+      Name: private-s3-isolated-rt
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Tier: isolated
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTableAssociation
+metadata:
+  name: private-s3-rta-1a
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    route-table: isolated
+    availability-zone: us-east-1a
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    routeTableIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        route-table: isolated
+    subnetIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        subnet-type: isolated
+        availability-zone: us-east-1a
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTableAssociation
+metadata:
+  name: private-s3-rta-1b
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    route-table: isolated
+    availability-zone: us-east-1b
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    routeTableIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        route-table: isolated
+    subnetIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        subnet-type: isolated
+        availability-zone: us-east-1b
+  providerConfigRef:
+    name: default

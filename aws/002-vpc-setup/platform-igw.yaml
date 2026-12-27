@@ -1,0 +1,26 @@
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: InternetGateway
+metadata:
+  name: platform-igw
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    gateway-type: internet
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    tags:
+      Name: platform-igw
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

@@ -1,0 +1,70 @@
+# ==============================================================================
+# Air-Gapped EC2 S3 Client Workload (IMDSv2 Enforced, No Public IP)
+# ==============================================================================
+# On Floci local emulator, `ami-0f88e80871fd81e91` reconciles out of the box.
+# On Real AWS (us-east-1), resolve the latest Amazon Linux 2023 AMI before
+# applying if needed:
+#   aws ssm get-parameter \
+#     --region us-east-1 \
+#     --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
+#     --query 'Parameter.Value' --output text
+#
+# At boot on Real AWS, `userData` verifies private S3 Gateway Endpoint routing
+# (with zero IGW, NAT, or Interface Endpoints) by uploading a JSON heartbeat to
+# s3://vpce-s3-private-artifacts-dev/connectivity/vpce-heartbeat.json.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Instance
+metadata:
+  name: private-s3-client-ec2
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    tier: s3-client
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    ami: ami-0f88e80871fd81e91
+    instanceType: t3.micro
+    associatePublicIpAddress: false
+    subnetIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        subnet-type: isolated
+        availability-zone: us-east-1a
+    vpcSecurityGroupIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        tier: s3-client
+    iamInstanceProfile: private-s3-client-profile
+    metadataOptions:
+      - httpEndpoint: enabled
+        httpTokens: required
+        httpPutResponseHopLimit: 1
+    userData: |
+      #!/bin/bash
+      set -euo pipefail
+      BUCKET="vpce-s3-private-artifacts-dev"
+      TOKEN=$(curl -sS -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+      INSTANCE_ID=$(curl -sS -H "X-aws-ec2-metadata-token: ${TOKEN}" http://169.254.169.254/latest/meta-data/instance-id)
+      AZ=$(curl -sS -H "X-aws-ec2-metadata-token: ${TOKEN}" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+      cat <<EOF > /tmp/vpce-heartbeat.json
+      {
+        "instanceId": "${INSTANCE_ID}",
+        "availabilityZone": "${AZ}",
+        "path": "s3-gateway-vpc-endpoint",
+        "timestampUtc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      }
+      EOF
+      aws s3 cp /tmp/vpce-heartbeat.json "s3://${BUCKET}/connectivity/vpce-heartbeat.json" --region us-east-1
+    tags:
+      Name: private-s3-client-ec2
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Tier: s3-client
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default

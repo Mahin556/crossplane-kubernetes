@@ -1,0 +1,660 @@
+# ==============================================================================
+# Public Tier Stateless Network ACL (platform-public-nacl)
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACL
+metadata:
+  name: platform-public-nacl
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    subnetIdRefs:
+      - name: platform-public-subnet-1a
+      - name: platform-public-subnet-1b
+    tags:
+      Name: platform-public-nacl
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      Tier: web
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-deny-ssh-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 90
+    egress: false
+    protocol: tcp
+    ruleAction: deny
+    cidrBlock: 0.0.0.0/0
+    fromPort: 22
+    toPort: 22
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-deny-rdp-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 95
+    egress: false
+    protocol: tcp
+    ruleAction: deny
+    cidrBlock: 0.0.0.0/0
+    fromPort: 3389
+    toPort: 3389
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-http-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 100
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 80
+    toPort: 80
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-https-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 110
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 443
+    toPort: 443
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-vpc-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 120
+    egress: false
+    protocol: "-1"
+    ruleAction: allow
+    cidrBlock: 10.0.0.0/16
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-ephemeral-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 130
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-http-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 100
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 80
+    toPort: 80
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-https-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 110
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 443
+    toPort: 443
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-vpc-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 120
+    egress: true
+    protocol: "-1"
+    ruleAction: allow
+    cidrBlock: 10.0.0.0/16
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: public-nacl-allow-ephemeral-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: public
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: public
+    ruleNumber: 130
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+# ==============================================================================
+# Private Application Tier Stateless Network ACL (platform-private-nacl)
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACL
+metadata:
+  name: platform-private-nacl
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: private
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    subnetIdRefs:
+      - name: platform-private-subnet-1a
+      - name: platform-private-subnet-1b
+    tags:
+      Name: platform-private-nacl
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      Tier: application
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: private-nacl-allow-vpc-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: private
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: private
+    ruleNumber: 100
+    egress: false
+    protocol: "-1"
+    ruleAction: allow
+    cidrBlock: 10.0.0.0/16
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: private-nacl-allow-ephemeral-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: private
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: private
+    ruleNumber: 110
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: private-nacl-allow-vpc-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: private
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: private
+    ruleNumber: 100
+    egress: true
+    protocol: "-1"
+    ruleAction: allow
+    cidrBlock: 10.0.0.0/16
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: private-nacl-allow-https-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: private
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: private
+    ruleNumber: 110
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 443
+    toPort: 443
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: private-nacl-allow-http-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: private
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: private
+    ruleNumber: 120
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 80
+    toPort: 80
+  providerConfigRef:
+    name: default
+---
+# ==============================================================================
+# Isolated Database Tier Stateless Network ACL (platform-isolated-nacl)
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACL
+metadata:
+  name: platform-isolated-nacl
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    vpcIdSelector:
+      matchLabels:
+        network: platform-vpc
+        environment: development
+        purpose: platform-engineering
+    subnetIdRefs:
+      - name: platform-isolated-subnet-1a
+      - name: platform-isolated-subnet-1b
+    tags:
+      Name: platform-isolated-nacl
+      Network: platform-vpc
+      Environment: development
+      Purpose: platform-engineering
+      Tier: database
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: isolated-nacl-allow-pg-from-private-1a
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: isolated
+    ruleNumber: 100
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 10.0.11.0/24
+    fromPort: 5432
+    toPort: 5432
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: isolated-nacl-allow-pg-from-private-1b
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: isolated
+    ruleNumber: 110
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 10.0.12.0/24
+    fromPort: 5432
+    toPort: 5432
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: isolated-nacl-allow-s3-ephemeral-in
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: isolated
+    ruleNumber: 120
+    egress: false
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: isolated-nacl-allow-ephemeral-to-private-1a
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: isolated
+    ruleNumber: 100
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 10.0.11.0/24
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: isolated-nacl-allow-ephemeral-to-private-1b
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: isolated
+    ruleNumber: 110
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 10.0.12.0/24
+    fromPort: 1024
+    toPort: 65535
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: NetworkACLRule
+metadata:
+  name: isolated-nacl-allow-s3-https-out
+  labels:
+    network: platform-vpc
+    environment: development
+    purpose: platform-engineering
+    nacl-tier: isolated
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    networkAclIdSelector:
+      matchLabels:
+        network: platform-vpc
+        nacl-tier: isolated
+    ruleNumber: 120
+    egress: true
+    protocol: tcp
+    ruleAction: allow
+    cidrBlock: 0.0.0.0/0
+    fromPort: 443
+    toPort: 443
+  providerConfigRef:
+    name: default

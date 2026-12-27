@@ -1,0 +1,264 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+vars:
+  CLUSTER_NAME: crossplane
+  CROSSPLANE_VERSION: '2.5.0'
+  COMPOSE: docker compose -f floci-compose.yaml
+  SECRET_FILE: ./.secrets
+
+dotenv:
+  - './.env'
+  - './.secrets'
+
+tasks:
+
+  default:
+    desc: List all available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  up:
+    desc: Provision and start the complete Crossplane lab environment
+    cmds:
+      - task: create-kind-cluster
+      - task: start-local-aws-emulator
+      - task: install-crossplane
+      - task: install-crossplane-cli
+      - task: setup-crossplane-lab
+      - task: create-aws-credentials-secret
+      - task: install-aws-provider
+
+  down:
+    desc: Stop the lab environment and remove its resources
+    cmds:
+      - task: stop-local-aws-emulator
+      - task: delete-kind-cluster
+
+  create-kind-cluster:
+    desc: Create a local Kubernetes cluster using Kind
+    cmds:
+      - kind create cluster --name {{.CLUSTER_NAME}} --config kind.yaml --wait 120s
+    status:
+      - kind get clusters | grep -qx {{.CLUSTER_NAME}}
+
+  delete-kind-cluster:
+    desc: Delete the local Kind Kubernetes cluster
+    cmds:
+      - kind delete cluster --name {{.CLUSTER_NAME}}
+
+  start-local-aws-emulator:
+    desc: Start the local AWS emulator using Docker Compose
+    cmds:
+      - "{{.COMPOSE}} up -d --wait"
+
+  stop-local-aws-emulator:
+    desc: Stop the local AWS emulator and remove its containers
+    cmds:
+      - "{{.COMPOSE}} down"
+
+  test-aws-workflow:
+    desc: Execute and test the AWS GitHub Actions workflow locally using Act
+    deps:
+      - start-local-aws-emulator
+    cmds:
+      - act -j s3 --secret-file {{.SECRET_FILE}}
+
+  create-eks-cluster-floci:
+    desc: 
+
+  install-crossplane:
+    desc: Install or upgrade Crossplane on the Kubernetes cluster
+    silent: true
+    cmds:
+      - echo "Deploying Crossplane..."
+      - helm repo add crossplane-stable https://charts.crossplane.io/stable
+      - helm repo update
+      - helm upgrade --install crossplane crossplane-stable/crossplane -n crossplane-system -f crossplane-values.yaml --create-namespace --wait
+      - echo
+
+  uninstall-crossplane:
+    desc: Uninstall Crossplane from the Kubernetes cluster
+    cmds:
+      - echo "Uninstalling Crossplane..."
+      - helm uninstall crossplane -n crossplane-system --wait
+
+  setup-crossplane-lab:
+    desc: Initialize the Crossplane lab namespace and environment
+    silent: true
+    deps:
+      - install-crossplane
+    cmds:
+      - task: get-crossplane-status
+      - kubectl create namespace crossplane-lab --dry-run=client -o yaml | kubectl apply -f -
+      - kubens crossplane-lab
+      - echo "Use 'kubens default' to switch back to the default namespace."
+
+  install-crossplane-cli:
+    desc: Download and install the Crossplane CLI
+    silent: true
+    cmds:
+      - |
+        if command -v crossplane >/dev/null 2>&1; then
+          echo "Crossplane CLI is already installed:"
+        else
+          echo "Installing Crossplane CLI..."
+          curl -fsSL -o /tmp/crossplane "https://releases.crossplane.io/stable/v{{.CROSSPLANE_VERSION}}/bin/linux_amd64/crossplane"
+          chmod +x /tmp/crossplane
+          echo "$SUDO_PASS" | sudo -S -p '' mv /tmp/crossplane /usr/local/bin/crossplane
+          echo "Crossplane CLI installed successfully."
+        fi
+      - task: get-crossplane-cli-version
+
+  get-crossplane-cli-version:
+    desc: Display the installed Crossplane CLI version
+    silent: true
+    cmds:
+      - crossplane --version
+
+  get-crossplane-status:
+    desc: Display Crossplane Helm release and Kubernetes resources
+    silent: true
+    cmds:
+      - echo "Helm Release:"
+      - helm ls -n crossplane-system
+      - echo ""
+      - echo "Crossplane Resources:"
+      - kubectl get all -n crossplane-system
+      - echo ""
+      - echo "Crossplane CRDs:"
+      - kubectl get crds | grep crossplane
+
+  get-crossplane-providers:
+    desc: List installed Crossplane providers and their revisions
+    cmds:
+      - kubectl get providers
+      - kubectl get providerrevisions
+
+  get-crossplane-compositions:
+    desc: List Crossplane composite resource definitions and compositions
+    cmds:
+      - kubectl get xrd
+      - kubectl get compositions
+
+
+  create-aws-credentials-secret:
+    desc: Create or update AWS credentials secret for Crossplane
+    cmds:
+      - |
+        kubectl create secret generic aws-secret \
+          --namespace crossplane-system \
+          --from-literal=credentials="[default]
+        aws_access_key_id = ${AWS_ACCESS_KEY_ID}
+        aws_secret_access_key = ${AWS_SECRET_ACCESS_KEY}" \
+          --dry-run=client -o yaml | kubectl apply -f -
+    preconditions:
+      - sh: '[ -n "$AWS_ACCESS_KEY_ID" ]'
+        msg: "AWS_ACCESS_KEY_ID is not set. Check your .secrets file."
+      - sh: '[ -n "$AWS_SECRET_ACCESS_KEY" ]'
+        msg: "AWS_SECRET_ACCESS_KEY is not set. Check your .secrets file."
+
+  install-aws-provider:
+    desc: Install AWS providers and ProviderConfig
+    cmds:
+      - kubectl apply -f manifests/aws-ec2-provider.yaml
+      - kubectl apply -f manifests/aws-s3-provider.yaml
+      - kubectl apply -f manifests/aws-iam-provider.yaml
+
+      - echo "Waiting for AWS providers to become healthy..."
+      - kubectl wait provider/upbound-provider-aws-ec2 --for=condition=Healthy --timeout=300s
+      - kubectl wait provider/upbound-provider-aws-s3 --for=condition=Healthy --timeout=300s
+      - kubectl wait provider/upbound-provider-aws-iam --for=condition=Healthy --timeout=300s
+
+      - echo "Applying AWS ProviderConfig..."
+      - kubectl apply -f manifests/aws-providerconfig.yaml
+
+      - echo "AWS providers installed successfully."
+
+
+  manage-infrastructure:
+    desc: Deploy or delete Crossplane infrastructure
+    silent: true
+    cmds:
+      - |
+        echo "1. Deploy"
+        echo "2. Delete"
+        read -p "Select option (1/2): " ACTION
+
+        read -p "Enter manifest file or directory path: " MANIFEST_PATH
+
+        if [ ! -e "$MANIFEST_PATH" ]; then
+          echo "Error: Invalid path."
+          exit 1
+        fi
+
+        case "$ACTION" in
+          1)
+            kubectl apply -f "$MANIFEST_PATH"
+            ;;
+          2)
+            kubectl delete -f "$MANIFEST_PATH"
+            ;;
+          *)
+            echo "Invalid option."
+            exit 1
+            ;;
+        esac
+
+  get-cluster-info:
+    desc: Display Kubernetes cluster, node, namespace and workload information
+    cmds:
+      - echo ""
+      - echo "=========================================="
+      - echo "       KUBERNETES CLUSTER INFO"
+      - echo "=========================================="
+
+      - echo ""
+      - echo "1. CLUSTER DETAILS"
+      - echo "------------------------------------------"
+      - echo "Cluster Endpoint = $(kubectl cluster-info | head -1 | awk '{print $NF}')"
+      - echo "Current Context  = $(kubectl config current-context)"
+      - echo "Current Namespace = $(kubectl config view --minify -o jsonpath='{..namespace}')"
+      - echo "Kubernetes Version = $(kubectl version -o json | grep -m1 gitVersion | awk -F'"' '{print $4}')"
+
+      - echo ""
+      - echo "2. NODE INFORMATION"
+      - echo "------------------------------------------"
+      - kubectl get nodes -o wide
+
+      - echo ""
+      - echo "3. NAMESPACE INFORMATION"
+      - echo "------------------------------------------"
+      - kubectl get namespaces
+
+      - echo ""
+      - echo "4. RUNNING PODS"
+      - echo "------------------------------------------"
+      - kubectl get pods -A
+
+      - echo ""
+      - echo "5. SERVICES"
+      - echo "------------------------------------------"
+      - kubectl get svc -A
+
+      - echo ""
+      - echo "6. DEPLOYMENTS"
+      - echo "------------------------------------------"
+      - kubectl get deployments -A
+
+      - echo ""
+      - echo "7. STORAGE"
+      - echo "------------------------------------------"
+      - kubectl get pv,pvc -A
+
+      - echo ""
+      - echo "8. RECENT CLUSTER EVENTS"
+      - echo "------------------------------------------"
+      - kubectl get events -A --sort-by='.lastTimestamp' | tail -10
+
+      - echo ""
+      - echo "=========================================="
+      - echo "       CLUSTER INFO COMPLETED"
+      - echo "=========================================="

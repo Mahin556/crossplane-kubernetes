@@ -1,0 +1,32 @@
+# ==============================================================================
+# Private S3 Client Workload Security Group
+# ==============================================================================
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: private-s3-client-sg
+  labels:
+    network: private-s3-vpc
+    environment: development
+    purpose: private-s3-connectivity
+    tier: s3-client
+    managed-by: crossplane
+spec:
+  forProvider:
+    region: us-east-1
+    name: private-s3-client-sg
+    description: Air-gapped workload Security Group permitting only VPC DNS and HTTPS to S3 Gateway Endpoint
+    vpcIdSelector:
+      matchLabels:
+        network: private-s3-vpc
+        environment: development
+        purpose: private-s3-connectivity
+    tags:
+      Name: private-s3-client-sg
+      Network: private-s3-vpc
+      Environment: development
+      Purpose: private-s3-connectivity
+      Tier: s3-client
+      ManagedBy: crossplane
+  providerConfigRef:
+    name: default
