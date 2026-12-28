@@ -9,7 +9,8 @@
     "act@0.2.89",
     "kubernetes-helm@4.3.0",
     "kubectx@0.11.0",
-    "awscli2@2.34.24"
+    "awscli2@2.34.24",
+    "eksctl@latest"
   ],
   "shell": {
     "init_hook": [

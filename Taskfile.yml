@@ -4,6 +4,8 @@ version: '3'
 
 vars:
   CLUSTER_NAME: crossplane
+  EKS_CLUSTER_NAME: floci-eks
+  EKS_K8S_VERSION: '1.31'
   CROSSPLANE_VERSION: '2.5.0'
   COMPOSE: docker compose -f floci-compose.yaml
   SECRET_FILE: ./.secrets
@@ -67,7 +69,80 @@ tasks:
       - act -j s3 --secret-file {{.SECRET_FILE}}
 
   create-eks-cluster-floci:
-    desc: 
+    desc: Create EKS Cluster in floci-aws
+    silent: true
+    deps:
+      - start-local-aws-emulator
+    cmds:
+      - |
+        echo "1. AWS CLI"
+        echo "2. CloudFormation"
+        echo "3. eksctl"
+        echo "4. Crossplane"
+        read -p "Select option (1-4): " OPTION
+
+        case "$OPTION" in
+          1)
+            bash eks/aws-cli/eks-cluster.sh create
+            ;;
+          2)
+            aws cloudformation create-stack \
+              --stack-name {{.EKS_CLUSTER_NAME}}-stack \
+              --template-body file://eks/cloudformation/eks-cluster.yaml \
+              --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM
+            aws cloudformation wait stack-create-complete --stack-name {{.EKS_CLUSTER_NAME}}-stack
+            aws eks update-kubeconfig --name {{.EKS_CLUSTER_NAME}}
+            kubectl get nodes
+            ;;
+          3)
+            eksctl create cluster -f eks/eksctl/eks-cluster.yaml
+            kubectl get nodes
+            ;;
+          4)
+            kubectl --context kind-{{.CLUSTER_NAME}} apply -f eks/crossplane/eks-cluster.yaml
+            kubectl --context kind-{{.CLUSTER_NAME}} wait cluster.eks.aws.upbound.io/{{.EKS_CLUSTER_NAME}} --for=condition=Ready --timeout=600s
+            kubectl --context kind-{{.CLUSTER_NAME}} wait nodegroup.eks.aws.upbound.io/{{.EKS_CLUSTER_NAME}}-ng --for=condition=Ready --timeout=600s
+            aws eks update-kubeconfig --name {{.EKS_CLUSTER_NAME}}
+            kubectl get nodes
+            ;;
+          *)
+            echo "Invalid option."
+            exit 1
+            ;;
+        esac
+
+  delete-eks-cluster-floci:
+    desc: Delete EKS Cluster from floci-aws
+    silent: true
+    deps:
+      - start-local-aws-emulator
+    cmds:
+      - |
+        echo "1. AWS CLI"
+        echo "2. CloudFormation"
+        echo "3. eksctl"
+        echo "4. Crossplane"
+        read -p "Select option (1-4): " OPTION
+
+        case "$OPTION" in
+          1)
+            bash eks/aws-cli/eks-cluster.sh delete
+            ;;
+          2)
+            aws cloudformation delete-stack --stack-name {{.EKS_CLUSTER_NAME}}-stack
+            aws cloudformation wait stack-delete-complete --stack-name {{.EKS_CLUSTER_NAME}}-stack
+            ;;
+          3)
+            eksctl delete cluster -f eks/eksctl/eks-cluster.yaml --wait
+            ;;
+          4)
+            kubectl --context kind-{{.CLUSTER_NAME}} delete -f eks/crossplane/eks-cluster.yaml
+            ;;
+          *)
+            echo "Invalid option."
+            exit 1
+            ;;
+        esac
 
   install-crossplane:
     desc: Install or upgrade Crossplane on the Kubernetes cluster
@@ -148,12 +223,14 @@ tasks:
     desc: Create or update AWS credentials secret for Crossplane
     cmds:
       - |
-        kubectl create secret generic aws-secret \
-          --namespace crossplane-system \
-          --from-literal=credentials="[default]
+        for SECRET_NAME in aws-secret floci-aws-secret; do
+          kubectl create secret generic "$SECRET_NAME" \
+            --namespace crossplane-system \
+            --from-literal=credentials="[default]
         aws_access_key_id = ${AWS_ACCESS_KEY_ID}
         aws_secret_access_key = ${AWS_SECRET_ACCESS_KEY}" \
-          --dry-run=client -o yaml | kubectl apply -f -
+            --dry-run=client -o yaml | kubectl apply -f -
+        done
     preconditions:
       - sh: '[ -n "$AWS_ACCESS_KEY_ID" ]'
         msg: "AWS_ACCESS_KEY_ID is not set. Check your .secrets file."
@@ -166,11 +243,13 @@ tasks:
       - kubectl apply -f manifests/aws-ec2-provider.yaml
       - kubectl apply -f manifests/aws-s3-provider.yaml
       - kubectl apply -f manifests/aws-iam-provider.yaml
+      - kubectl apply -f manifests/aws-eks-provider.yaml
 
       - echo "Waiting for AWS providers to become healthy..."
       - kubectl wait provider/upbound-provider-aws-ec2 --for=condition=Healthy --timeout=300s
       - kubectl wait provider/upbound-provider-aws-s3 --for=condition=Healthy --timeout=300s
       - kubectl wait provider/upbound-provider-aws-iam --for=condition=Healthy --timeout=300s
+      - kubectl wait provider/upbound-provider-aws-eks --for=condition=Healthy --timeout=300s
 
       - echo "Applying AWS ProviderConfig..."
       - kubectl apply -f manifests/aws-providerconfig.yaml

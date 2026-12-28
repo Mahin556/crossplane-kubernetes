@@ -1,0 +1,20 @@
+- https://oneuptime.com/blog/post/2026-02-09-crossplane-provider-aws/view
+- https://medium.com/@rvisingh1221/build-aws-resources-platform-using-crossplane-s3-vpc-ec2-45cd47879123
+- https://youtu.be/n8KjVmuHm7A
+- https://www.guvi.in/blog/crossplane-tutorial/
+- https://youtu.be/KYOX0e53kt4
+- https://youtu.be/xQ_b6dziuUs
+- https://www.groundcover.com/blog/crossplane-kubernetes
+- https://lenshq.io/blog/crossplane-kubernetes-tutorial/
+- https://medium.com/@williamwarley/a-complete-guide-to-deploy-main-services-in-gcp-with-crossplane-and-templates-bonus-c5b025bac22a
+- https://youtu.be/oosQ3z_9UEM
+- https://youtu.be/bBpE0rfE-JM
+- https://youtube.com/playlist?list=PLyicRj904Z99i8U5JaNW5X3AyBvfQz-16&si=q7_7EwV3tQwU2mtq
+- https://docs.crossplane.io/v1.20/getting-started/introduction/
+- https://docs.crossplane.io/v1.20/getting-started/provider-aws/
+- https://www.google.com/search?q=crossplane+with+aws&ie=UTF-8
+- https://youtu.be/V1WReevHTnw
+- https://www.youtube.com/live/5lWUWat_bbY
+- https://youtu.be/6MrXcbcxnN4
+- https://youtu.be/xECc7XlD5kY
+- 

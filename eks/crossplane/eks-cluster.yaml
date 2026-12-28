@@ -1,0 +1,162 @@
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPC
+metadata:
+  name: floci-eks-vpc
+spec:
+  forProvider:
+    region: us-east-1
+    cidrBlock: 10.50.0.0/16
+    enableDnsHostnames: true
+    enableDnsSupport: true
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: floci-eks-subnet-1a
+spec:
+  forProvider:
+    region: us-east-1
+    availabilityZone: us-east-1a
+    cidrBlock: 10.50.1.0/24
+    mapPublicIpOnLaunch: true
+    vpcIdRef:
+      name: floci-eks-vpc
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: floci-eks-subnet-1b
+spec:
+  forProvider:
+    region: us-east-1
+    availabilityZone: us-east-1b
+    cidrBlock: 10.50.2.0/24
+    mapPublicIpOnLaunch: true
+    vpcIdRef:
+      name: floci-eks-vpc
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: floci-eks-sg
+spec:
+  forProvider:
+    region: us-east-1
+    name: floci-eks-sg
+    description: EKS Cluster Security Group
+    vpcIdRef:
+      name: floci-eks-vpc
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: Role
+metadata:
+  name: floci-eks-cluster-role
+spec:
+  forProvider:
+    assumeRolePolicy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Service": "eks.amazonaws.com" },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: floci-eks-cluster-policy
+spec:
+  forProvider:
+    roleRef:
+      name: floci-eks-cluster-role
+    policyArn: arn:aws:iam::aws:policy/AmazonEKSClusterPolicy
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: Role
+metadata:
+  name: floci-eks-node-role
+spec:
+  forProvider:
+    assumeRolePolicy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Service": "ec2.amazonaws.com" },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      }
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: iam.aws.upbound.io/v1beta1
+kind: RolePolicyAttachment
+metadata:
+  name: floci-eks-worker-policy
+spec:
+  forProvider:
+    roleRef:
+      name: floci-eks-node-role
+    policyArn: arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: eks.aws.upbound.io/v1beta1
+kind: Cluster
+metadata:
+  name: floci-eks
+spec:
+  forProvider:
+    region: us-east-1
+    version: "1.31"
+    roleArnRef:
+      name: floci-eks-cluster-role
+    vpcConfig:
+      - securityGroupIdRefs:
+          - name: floci-eks-sg
+        subnetIdRefs:
+          - name: floci-eks-subnet-1a
+          - name: floci-eks-subnet-1b
+  providerConfigRef:
+    name: floci-aws
+---
+apiVersion: eks.aws.upbound.io/v1beta1
+kind: NodeGroup
+metadata:
+  name: floci-eks-ng
+spec:
+  forProvider:
+    region: us-east-1
+    clusterNameRef:
+      name: floci-eks
+    nodeRoleArnRef:
+      name: floci-eks-node-role
+    subnetIdRefs:
+      - name: floci-eks-subnet-1a
+      - name: floci-eks-subnet-1b
+    instanceTypes:
+      - t3.medium
+    scalingConfig:
+      - desiredSize: 2
+        minSize: 1
+        maxSize: 3
+  providerConfigRef:
+    name: floci-aws
